@@ -15,3 +15,9 @@ infra/eval_cache/
 infra/out/
 infra/.cache/
 apiBansos/
+
+# Data belajar kategori rak dari pengguna (bukan konfigurasi): contoh, antrean usulan, backup
+infra/knowledge/intents/learned.json
+infra/knowledge/intents/suggestions.json
+infra/knowledge/intents/*.bak
+infra/knowledge/intents/*.tmp

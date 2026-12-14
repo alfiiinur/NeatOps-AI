@@ -32,6 +32,7 @@
     autoProjectName,
     validateProjectName,
   } from "./rackProjects.js";
+  import { takeOpenTab } from "./intents/seed.js";
   import {
     cabMetaOf,
     sanitizeInterLinks,
@@ -239,9 +240,12 @@
 
   onMount(() => {
     const loaded = loadRackProjects(localStorage);
-    projects = loaded.items;
-    currentId = loaded.currentId;
-    applyProject(projects.find((p) => p.id === currentId) ?? projects[0]);
+    // Project dari landing membawa penanda sekali pakai "buka tab 3D"; dibuang setelah dibaca.
+    const { tab, project: first } = takeOpenTab(loaded.items.find((p) => p.id === loaded.currentId) ?? loaded.items[0]);
+    projects = loaded.items.map((p) => (p.id === first.id ? first : p));
+    currentId = first.id;
+    applyProject(first);
+    resultTab = tab;
     ready = true;
   });
 

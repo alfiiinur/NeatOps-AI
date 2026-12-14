@@ -3,6 +3,7 @@
   import Navbar from "./lib/shared/Navbar.svelte";
   import Landing from "./lib/landing/Landing.svelte";
   import NotFound from "./lib/shared/NotFound.svelte";
+  import AdminIntents from "./lib/admin/AdminIntents.svelte";
   import { currentRoute, navigate, initRouter } from "./lib/core/router.svelte.js";
   import { buildPath } from "./lib/core/router.js";
   import PhotoInput from "./lib/audit/PhotoInput.svelte";
@@ -29,6 +30,8 @@
   import { startDomI18n, retranslateAll } from "./lib/core/domI18n.js";
   import { t } from "./lib/core/i18n.svelte.js";
   import { loadProjects, saveProjects, newProject, autoProjectName, validateProjectName } from "./lib/shared/projects.js";
+  import { loadRackProjects, saveRackProjects } from "./lib/rack/rackProjects.js";
+  import { seedRackProject } from "./lib/rack/intents/seed.js";
 
   // Halaman diturunkan dari URL: / (landing), /project/<id>[/<tab>], selain itu not found.
   const route = $derived(currentRoute());
@@ -159,6 +162,25 @@
   function startFromLanding() {
     persistProjects();
     navigate(buildPath(currentProjectId));
+  }
+
+  // Kartu ringkasan landing → project Rakit Rak baru (rak, VLAN, perangkat ujung) lalu buka tab 3D.
+  function buildRackFromLanding(plan, { text = "" } = {}) {
+    const loaded = loadRackProjects(localStorage);
+    const name = validateProjectName(loaded.items, null, `Rak ${plan.rackU}U · ${autoProjectName(loaded.items)}`).ok
+      ? `Rak ${plan.rackU}U · ${autoProjectName(loaded.items)}`
+      : autoProjectName(loaded.items);
+    const { project, warnings } = seedRackProject(plan, { name });
+    const r = saveRackProjects(localStorage, [...loaded.items, project], project.id);
+    if (!r.ok) storageWarning = t("app.warnProject");
+    else if (warnings.length) storageWarning = warnings.join(" ");
+    // Catatan tujuan juga disimpan di project Analisis aktif (sebagai konteks).
+    const cur = currentProject();
+    if (text && !cur.brief) {
+      projects = projects.map((p) => (p.id === cur.id ? { ...p, brief: text, updatedAt: new Date().toISOString() } : p));
+    }
+    persistProjects();
+    navigate(buildPath(currentProjectId, "rakit"));
   }
 
   function exploreFromLanding(page = "hardware") {
@@ -383,7 +405,15 @@
 </script>
 
 {#if route.view === "landing"}
-  <Landing {hasProjects} onStart={startFromLanding} onSubmit={submitFromLanding} onExplore={exploreFromLanding} />
+  <Landing
+    {hasProjects}
+    onStart={startFromLanding}
+    onSubmit={submitFromLanding}
+    onExplore={exploreFromLanding}
+    onBuildRack={buildRackFromLanding}
+  />
+{:else if route.view === "admin"}
+  <AdminIntents onBack={() => navigate("/")} />
 {:else if notFound}
   <NotFound onBack={() => navigate("/")} />
 {:else if route.view === "project" && ready}

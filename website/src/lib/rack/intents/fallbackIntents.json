@@ -1,0 +1,175 @@
+{
+  "version": 1,
+  "rackU": { "pattern": "(\\d{1,2})\\s*u\\b", "default": 12, "min": 4, "max": 48 },
+  "categories": [
+    {
+      "id": "cctv",
+      "label": { "id": "CCTV", "en": "CCTV" },
+      "desc": "Kamera pengawas IP, NVR perekam, switch PoE untuk kamera.",
+      "keywords": ["cctv", "kamera", "camera", "ip ?cam", "nvr", "pengawas(an)?", "surveillance"],
+      "qty": {
+        "pattern": "(\\d+)\\s*(?:titik\\s+)?(?:kamera|camera|cam|cctv|channel|ch)\\b|(?:cctv|kamera|camera)\\D{0,15}?(\\d+)",
+        "default": 8,
+        "min": 1,
+        "max": 64
+      },
+      "items": { "tplink-vigi-nvr": 1, "cisco-switch-24": "ceil(qty/22)", "patch-panel-24": 1 },
+      "endDevices": [{ "type": "cctv", "count": "qty", "vlan": "CCTV" }],
+      "vlans": [{ "nama": "CCTV", "vid": 20, "hosts": "qty" }]
+    },
+    {
+      "id": "internet",
+      "label": { "id": "Internet & router", "en": "Internet & router" },
+      "desc": "Koneksi internet/ISP, router gateway, jaringan kantor dasar.",
+      "keywords": ["internet", "wan", "isp", "jaringan", "koneksi", "gateway", "bandwidth", "indihome", "router"],
+      "items": { "mikrotik-rb": 1, "patch-panel-24": 1 },
+      "vlans": [{ "nama": "DATA", "vid": 10, "hosts": 30 }]
+    },
+    {
+      "id": "vlan",
+      "label": { "id": "VLAN & segmentasi", "en": "VLAN & segmentation" },
+      "desc": "Pemisahan jaringan per VLAN/subnet, switch managed, trunk.",
+      "keywords": ["vlan", "segmentasi", "segment(asi)?", "subnet(ting)?", "trunk", "managed switch", "pisah jaringan"],
+      "items": { "cisco-switch-24": 1, "patch-panel-24": 1 },
+      "vlans": [
+        { "nama": "DATA", "vid": 10, "hosts": 30 },
+        { "nama": "MGMT", "vid": 99, "hosts": 10 }
+      ]
+    },
+    {
+      "id": "mikrotik",
+      "label": { "id": "MikroTik", "en": "MikroTik" },
+      "desc": "Router MikroTik / RouterOS.",
+      "keywords": ["mikrotik", "mikrotick", "routeros", "routerboard", "ccr", "rb\\d{3,4}"],
+      "items": { "mikrotik-rb": 1 }
+    },
+    {
+      "id": "server",
+      "label": { "id": "Server", "en": "Server" },
+      "desc": "Server aplikasi, web, database, ERP.",
+      "keywords": ["server", "aplikasi", "database", "erp", "web ?server", "hosting"],
+      "qty": { "pattern": "(\\d+)\\s*(?:unit\\s+)?server\\b|server\\D{0,6}?(\\d+)\\s*unit", "default": 1, "min": 1, "max": 6 },
+      "items": { "server-2u-hpe": "qty" }
+    },
+    {
+      "id": "nas",
+      "label": { "id": "NAS & penyimpanan", "en": "NAS & storage" },
+      "desc": "Penyimpanan file bersama, NAS, file server.",
+      "keywords": ["nas", "storage", "penyimpanan", "file ?server", "synology", "sharing file", "berbagi file"],
+      "items": { "nas-synology": 1 }
+    },
+    {
+      "id": "wifi",
+      "label": { "id": "Wi-Fi & access point", "en": "Wi-Fi & access point" },
+      "desc": "Jaringan nirkabel, access point PoE.",
+      "keywords": ["wi-?fi", "wireless", "access ?point", "ap", "nirkabel"],
+      "qty": { "pattern": "(\\d+)\\s*(?:titik\\s+)?(?:ap|access ?points?|wi-?fi)\\b", "default": 4, "min": 1, "max": 48 },
+      "items": { "cisco-switch-24": "ceil(qty/22)", "patch-panel-24": 1 },
+      "endDevices": [{ "type": "ap", "count": "qty", "vlan": "WIFI" }],
+      "vlans": [{ "nama": "WIFI", "vid": 40, "hosts": "qty*25" }]
+    },
+    {
+      "id": "firewall",
+      "label": { "id": "Firewall & keamanan", "en": "Firewall & security" },
+      "desc": "Firewall, UTM, keamanan jaringan, IDS/IPS.",
+      "keywords": ["firewall", "fortigate", "fortinet", "utm", "ids", "ips", "keamanan jaringan", "aman"],
+      "items": { "fortinet-fw": 1 }
+    },
+    {
+      "id": "fiber",
+      "label": { "id": "Fiber optik / FTTH", "en": "Fiber optic / FTTH" },
+      "desc": "Jaringan fiber optik, FTTH, GPON, OLT, ODF.",
+      "keywords": ["fiber", "fibre", "ftth", "fo", "optik", "gpon", "olt", "odp", "odf"],
+      "items": { "odf-24": 1, "olt-gpon-8": 1, "splitter-plc-18": 1 }
+    },
+    {
+      "id": "daya",
+      "label": { "id": "Daya (UPS & PDU)", "en": "Power (UPS & PDU)" },
+      "desc": "UPS, PDU, dan manajemen kabel. Selalu disertakan.",
+      "always": true,
+      "keywords": ["ups", "pdu", "listrik", "daya", "baterai", "mati lampu"],
+      "items": { "ups-apc-2u": 1, "pdu-rack-1u": 1, "cable-manager-1u": 1 }
+    },
+    {
+      "id": "voip",
+      "label": { "id": "VoIP / IP phone", "en": "VoIP / IP phone" },
+      "desc": "Telepon IP, PABX/IPBX, SIP.",
+      "keywords": ["voip", "ip ?phone", "telepon ip", "pabx", "ipbx", "sip", "extension"],
+      "qty": { "pattern": "(\\d+)\\s*(?:telepon|phone|pesawat|ext|extension)\\b", "default": 10, "min": 1, "max": 64 },
+      "items": { "cisco-switch-24": "ceil(qty/22)", "patch-panel-24": 1 },
+      "endDevices": [{ "type": "phone", "count": "qty", "vlan": "VOICE" }],
+      "vlans": [{ "nama": "VOICE", "vid": 30, "hosts": "qty" }]
+    },
+    {
+      "id": "hotspot",
+      "label": { "id": "Hotspot & voucher", "en": "Hotspot & voucher" },
+      "desc": "Hotspot MikroTik, voucher, captive portal, RT/RW net, Wi-Fi tamu.",
+      "keywords": ["hotspot", "voucher", "captive portal", "rt ?rw ?net", "wifi (publik|tamu)", "guest"],
+      "items": { "mikrotik-rb": 1 },
+      "vlans": [{ "nama": "GUEST", "vid": 70, "hosts": 100 }]
+    },
+    {
+      "id": "access",
+      "label": { "id": "Access control & absensi", "en": "Access control & attendance" },
+      "desc": "Mesin absensi, fingerprint, kartu akses, kunci pintu.",
+      "keywords": ["access control", "absensi", "absen", "fingerprint", "finger ?print", "kartu akses", "door ?lock", "akses pintu"],
+      "qty": { "pattern": "(\\d+)\\s*(?:pintu|mesin|reader|titik absen)\\b", "default": 2, "min": 1, "max": 24 },
+      "items": { "tplink-switch-24": 1, "patch-panel-24": 1 },
+      "endDevices": [{ "type": "other", "count": "qty", "vlan": "ACCESS" }],
+      "vlans": [{ "nama": "ACCESS", "vid": 50, "hosts": "qty" }]
+    },
+    {
+      "id": "monitoring",
+      "label": { "id": "Monitoring suhu & sensor", "en": "Temperature & sensor monitoring" },
+      "desc": "Sensor suhu, kelembapan, monitoring lingkungan ruang server.",
+      "keywords": ["suhu", "sensor", "temperatur", "kelembap(an)?", "humidity", "monitoring (suhu|ruang|lingkungan)"],
+      "items": { "sensor-suhu": 1 }
+    },
+    {
+      "id": "kvm",
+      "label": { "id": "KVM & console", "en": "KVM & console" },
+      "desc": "KVM switch, konsol lokal server.",
+      "keywords": ["kvm", "console", "konsol"],
+      "items": { "kvm-aten-1u": 1 }
+    },
+    {
+      "id": "backup",
+      "label": { "id": "Backup & DR", "en": "Backup & DR" },
+      "desc": "Backup data, disaster recovery, replikasi.",
+      "keywords": ["backup", "back ?up", "cadangan data", "disaster recovery", "dr", "replikasi"],
+      "items": { "nas-synology": 1, "server-1u-dell": 1 }
+    },
+    {
+      "id": "virtualisasi",
+      "label": { "id": "Virtualisasi", "en": "Virtualization" },
+      "desc": "Hypervisor, VM, cluster Proxmox/VMware/Hyper-V.",
+      "keywords": ["virtuali[sz]a(si|tion)", "vm", "proxmox", "vmware", "esxi", "hyper-?v", "hypervisor", "cluster"],
+      "qty": { "pattern": "(\\d+)\\s*(?:host|node)s?\\b", "default": 2, "min": 1, "max": 6 },
+      "items": { "server-2u-hpe": "qty", "nas-synology": 1, "cisco-switch-24": 1 },
+      "vlans": [{ "nama": "SERVER", "vid": 60, "hosts": "qty*10" }]
+    },
+    {
+      "id": "lab",
+      "label": { "id": "Lab & sekolah", "en": "Lab & school" },
+      "desc": "Laboratorium komputer, sekolah, kampus, ujian berbasis komputer.",
+      "keywords": ["lab", "laboratorium", "sekolah", "kelas", "kampus", "siswa", "mahasiswa", "unbk", "ujian"],
+      "qty": { "pattern": "(\\d+)\\s*(?:pc|komputer|siswa|client|klien)\\b", "default": 30, "min": 1, "max": 96 },
+      "items": {
+        "cisco-switch-24": "ceil(qty/22)",
+        "patch-panel-24": "ceil(qty/24)",
+        "server-1u-dell": 1,
+        "mikrotik-rb": 1
+      },
+      "endDevices": [{ "type": "pc", "count": "qty", "vlan": "LAB" }],
+      "vlans": [{ "nama": "LAB", "vid": 80, "hosts": "qty" }]
+    },
+    {
+      "id": "cabang",
+      "label": { "id": "Kantor cabang (SD-WAN)", "en": "Branch office (SD-WAN)" },
+      "desc": "Kantor cabang, SD-WAN, VPN site-to-site, multi-site.",
+      "keywords": ["cabang", "branch", "sd-?wan", "vpn", "site ?to ?site", "multi ?site"],
+      "items": { "fortinet-fw": 1, "mikrotik-rb": 1 },
+      "vlans": [{ "nama": "DATA", "vid": 10, "hosts": 30 }]
+    }
+  ]
+}

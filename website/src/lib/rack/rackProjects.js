@@ -103,6 +103,8 @@ function normalize(p) {
       : [],
     deskActive:
       Number.isInteger(p.deskActive) && p.deskActive >= 0 ? p.deskActive : 0,
+    // Penanda sekali pakai dari landing (seedRackProject): buka tab 3D saat project dimuat.
+    ...(p.openTab === "3d" ? { openTab: "3d" } : {}),
   };
 }
 

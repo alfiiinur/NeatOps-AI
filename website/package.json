@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test test/*.test.js",
+    "sync-intents": "node scripts/syncIntents.mjs",
     "port-layouts": "node scripts/portLayouts.mjs"
   },
   "devDependencies": {
