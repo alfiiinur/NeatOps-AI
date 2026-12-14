@@ -20,14 +20,32 @@ Buka http://localhost:5173/ di browser. Halaman awal adalah landing page; tombol
 
 ## Rute
 
-| URL                        | Isi                     |
-| -------------------------- | ----------------------- |
-| `/`                        | Landing page            |
-| `/project/<id>`            | Workspace, tab Analisis |
-| `/project/<id>/rakit`      | Rakit Rak               |
-| `/project/<id>/hardware`   | Hardware                |
-| `/project/<id>/config`     | Network Config          |
-| `/project/<id>/calculator` | Calculator              |
+| URL                        | Isi                                                                 |
+| -------------------------- | ------------------------------------------------------------------- |
+| `/`                        | Landing page                                                        |
+| `/project/<id>`            | Workspace, tab Analisis                                             |
+| `/project/<id>/rakit`      | Rakit Rak                                                           |
+| `/project/<id>/hardware`   | Hardware                                                            |
+| `/project/<id>/config`     | Network Config                                                      |
+| `/project/<id>/calculator` | Calculator                                                          |
+| `/admin/intents`           | Admin: usulan kata kunci kategori rak (butuh `ADMIN_TOKEN` backend) |
+
+### Teks landing → rak 3D otomatis
+
+Kalimat di form landing yang menyebut kebutuhan rak dibaca menjadi kategori: CCTV, internet, VLAN, MikroTik,
+server, dan 14 kategori lain. Contohnya "rak 12U untuk CCTV 16 titik, internet, VLAN MikroTik".
+Hasilnya muncul sebagai kartu ringkasan. Di kartu itu pengguna bisa mengatur ukuran rak, menghapus kategori,
+dan mengubah jumlah tiap perangkat. Tombol **Buat rak 3D** membuat project Rakit Rak baru berisi rak tersusun,
+rencana VLAN, dan perangkat ujung yang tersambung ke port switch, lalu membuka tab 3D.
+
+- Kode ada di `src/lib/rack/intents/`. `match.js` mencocokkan kata kunci, `plan.js` menyusun rencana,
+  `planner.js` memanggil backend dengan cadangan offline, `card.js` menangani koreksi di kartu, dan
+  `seed.js` membuat project.
+- Konfigurasi kategori ada di backend: `infra/knowledge/intents/intents.json` (lihat README di folder itu).
+  Salinan cadangannya `fallbackIntents.json`. Samakan dengan `npm run sync-intents`.
+- Tanpa backend, kata kunci lokal tetap jalan. Dengan backend dan AI, kalimat bebas juga dikenali, dan
+  pilihan pengguna dikirim sebagai bahan belajar.
+- Teks dengan foto terlampir, atau tanpa kebutuhan rak, tetap memakai alur Analisis.
 
 Project disimpan di localStorage, jadi link `/project/<id>` hanya terbuka di browser yang membuatnya; selain itu tampil "Project tidak ditemukan".
 
@@ -39,6 +57,7 @@ Perintah lain:
 npm run build    # bundel produksi ke dist/
 npm run preview  # sajikan hasil build
 npm test         # uji unit (node:test)
+npm run sync-intents  # salin infra/knowledge/intents/intents.json ke cadangan frontend
 ```
 
 ## Alur pakai

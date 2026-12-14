@@ -19,6 +19,10 @@ class Settings(BaseSettings):
     ml_ai_chat_model: str = ""
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
     knowledge_dir: Path = INFRA_DIR / "knowledge" / "docs"
+    # Kategori kebutuhan rak (intents.json) + contoh belajar & antrean usulan kata kunci.
+    intents_dir: Path = INFRA_DIR / "knowledge" / "intents"
+    # Token admin untuk menyetujui usulan kata kunci (header X-Admin-Token). Kosong = endpoint admin mati.
+    admin_token: str = ""
 
     # Cache hasil model (hemat token): gambar + prompt yang sama tidak dikirim dua kali.
     cache_enabled: bool = True

@@ -38,6 +38,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Perencanaan rak dari teks bebas + kategori yang bisa belajar (app/api/plan.py).
+from .plan import router as plan_router  # noqa: E402
+
+app.include_router(plan_router)
+
 
 def get_meta_client() -> MetaClient:
     try:

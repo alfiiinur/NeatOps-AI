@@ -2,10 +2,11 @@
 //   /                          -> landing
 //   /project/<id>              -> project, page "home" (Analisis)
 //   /project/<id>/<tab>        -> project, tab: hardware | config | rakit | vlan | calculator
+//   /admin/intents             -> admin, persetujuan usulan kata kunci
 
 export const TABS = ["hardware", "config", "rakit", "vlan", "calculator"];
 
-/** @returns {{view: "landing"|"project"|"notfound", projectId: string|null, page: string}} */
+/** @returns {{view: "landing"|"project"|"admin"|"notfound", projectId: string|null, page: string}} */
 export function parsePath(pathname) {
   const notfound = { view: "notfound", projectId: null, page: "home" };
   const segs = String(pathname ?? "/")
@@ -14,8 +15,16 @@ export function parsePath(pathname) {
     .split("/")
     .filter(Boolean);
 
-  if (segs.length === 0) return { view: "landing", projectId: null, page: "home" };
-  if (segs[0] !== "project" || segs.length > 3 || segs.length < 2) return notfound;
+  if (segs.length === 0)
+    return { view: "landing", projectId: null, page: "home" };
+  // Halaman admin: antrean usulan kata kunci kategori rak.
+  if (segs[0] === "admin") {
+    return segs.length === 2 && segs[1] === "intents"
+      ? { view: "admin", projectId: null, page: "intents" }
+      : notfound;
+  }
+  if (segs[0] !== "project" || segs.length > 3 || segs.length < 2)
+    return notfound;
 
   let projectId;
   try {

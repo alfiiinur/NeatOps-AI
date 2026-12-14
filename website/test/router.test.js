@@ -8,10 +8,18 @@ describe("parsePath", () => {
     assert.equal(parsePath("").view, "landing");
   });
   it("/project/abc = Analisis", () => {
-    assert.deepEqual(parsePath("/project/abc"), { view: "project", projectId: "abc", page: "home" });
+    assert.deepEqual(parsePath("/project/abc"), {
+      view: "project",
+      projectId: "abc",
+      page: "home",
+    });
   });
   it("tab dikenal", () => {
-    assert.deepEqual(parsePath("/project/abc/hardware"), { view: "project", projectId: "abc", page: "hardware" });
+    assert.deepEqual(parsePath("/project/abc/hardware"), {
+      view: "project",
+      projectId: "abc",
+      page: "hardware",
+    });
     assert.equal(parsePath("/project/abc/config").page, "config");
     assert.equal(parsePath("/project/abc/rakit").page, "rakit");
     assert.equal(parsePath("/project/abc/calculator").page, "calculator");
@@ -40,10 +48,33 @@ describe("buildPath", () => {
   });
   it("round-trip, termasuk id dengan karakter khusus", () => {
     for (const id of ["mq1x4k-ab12cd3", "a b/c"]) {
-      for (const page of ["home", "hardware", "config", "rakit", "vlan", "calculator"]) {
+      for (const page of [
+        "home",
+        "hardware",
+        "config",
+        "rakit",
+        "vlan",
+        "calculator",
+      ]) {
         const r = parsePath(buildPath(id, page));
         assert.deepEqual(r, { view: "project", projectId: id, page });
       }
     }
+  });
+});
+
+describe("parsePath admin", () => {
+  it("/admin/intents = halaman admin", () => {
+    assert.deepEqual(parsePath("/admin/intents"), {
+      view: "admin",
+      projectId: null,
+      page: "intents",
+    });
+    assert.equal(parsePath("/admin/intents/").view, "admin");
+  });
+  it("/admin lain = notfound", () => {
+    assert.equal(parsePath("/admin").view, "notfound");
+    assert.equal(parsePath("/admin/x").view, "notfound");
+    assert.equal(parsePath("/admin/intents/x").view, "notfound");
   });
 });

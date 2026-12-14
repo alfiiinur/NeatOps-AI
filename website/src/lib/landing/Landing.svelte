@@ -9,12 +9,16 @@
   import { makeDeviceTile, TILE_CSS } from "./bgpattern.js";
   import { createInstallDemo, DESK_PHASES } from "./installDemo.js";
   import SegmentDemo from "./SegmentDemo.svelte";
+  import { planFromBrief, sendFeedback } from "../rack/intents/planner.js";
+  import { emptyOverrides, planWith, removeCategory, adjustQty, deviceRows, stepRackU } from "../rack/intents/card.js";
+  import { END_TYPES } from "../rack/cabling/endDevices.js";
 
   gsap.registerPlugin(ScrollTrigger, ScrollToPlugin);
 
   // onStart: lanjut ke project terakhir. onSubmit({ file, brief }): buat/isi project dari form.
   // onExplore(page): buka tab project ("hardware" | "rakit").
-  let { onStart, onSubmit, onExplore, hasProjects = false } = $props();
+  // onBuildRack(plan, { text }): kartu ringkasan → project Rakit Rak baru, buka tab 3D.
+  let { onStart, onSubmit, onExplore, onBuildRack = null, hasProjects = false } = $props();
 
   // Model untuk panggung 3D (nomor file di src/lib/statics/model).
   const SHOW_FILES = import.meta.glob("../statics/model/{01,04,21,24}-*.glb", {
@@ -128,15 +132,51 @@
     briefInput?.focus();
   }
 
+  // Teks berisi kebutuhan rak → kartu ringkasan (bisa dikoreksi) → "Buat rak 3D".
+  // Dengan foto terlampir atau tanpa kategori rak, alur lama (Analisis) tetap dipakai.
   async function submit(e) {
     e?.preventDefault();
     if (!canSend) return;
     busy = true;
     try {
-      await onSubmit({ file, brief: brief.trim() });
+      const text = brief.trim();
+      if (text && !file) {
+        const r = await planFromBrief(text, { lang: prefs.lang });
+        if (!r.plan.empty) {
+          planRes = { ...r, text };
+          overrides = emptyOverrides();
+          return;
+        }
+      }
+      await onSubmit({ file, brief: text });
     } finally {
       busy = false;
     }
+  }
+
+  let planRes = $state(null); // { spec, plan, config, ai, source, text }
+  let overrides = $state(emptyOverrides());
+  const cardPlan = $derived(planRes ? planWith(planRes.spec, planRes.config, overrides) : null);
+  const cardRows = $derived(planRes ? deviceRows(planRes.spec, planRes.config, overrides) : []);
+  const labelOf = (c) => c.label?.[prefs.lang] ?? c.label?.id ?? c.id;
+  const endLabel = (type) => END_TYPES.find((x) => x.id === type)?.label ?? type;
+
+  function buildRack() {
+    if (!cardPlan || cardPlan.empty) return;
+    sendFeedback({ text: planRes.text, spec: planRes.spec, plan: cardPlan }); // tanpa menunggu; gagal diabaikan
+    onBuildRack?.(cardPlan, { text: planRes.text });
+  }
+
+  function editText() {
+    planRes = null;
+    briefInput?.focus();
+  }
+
+  // Kartu muncul dengan animasi GSAP (dilewati bila reduce motion).
+  function revealCard(node) {
+    if (reduceMotion()) return;
+    gsap.fromTo(node, { y: 28, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: "power3.out" });
+    gsap.from(node.querySelectorAll(".pc-sec"), { y: 16, opacity: 0, duration: 0.5, stagger: 0.06, delay: 0.12, ease: "power3.out" });
   }
 
   function onKey(e) {
@@ -794,6 +834,87 @@
       </form>
       {#if fileError}<p class="err" role="alert">{fileError}</p>{/if}
 
+      {#if planRes && cardPlan}
+        <section class="plan-card" use:revealCard aria-label={t("land.planTitle")}>
+          <header class="pc-head pc-sec">
+            <div>
+              <h3>{t("land.planTitle")}</h3>
+              <p>{t("land.planSub")}</p>
+            </div>
+            <span class="pc-src" class:ai={planRes.ai}>{planRes.ai ? t("land.planSrcAi") : t("land.planSrcKw")}</span>
+          </header>
+
+          <div class="pc-sec pc-rack">
+            <span class="pc-label">{t("land.planRack")}</span>
+            <div class="stepper">
+              <button type="button" onclick={() => (overrides = { ...overrides, rackU: stepRackU(cardPlan.rackU, -1) })} aria-label={t("land.planLess")}>−</button>
+              <b>{cardPlan.rackU}U</b>
+              <button type="button" onclick={() => (overrides = { ...overrides, rackU: stepRackU(cardPlan.rackU, 1) })} aria-label={t("land.planMore")}>+</button>
+            </div>
+            {#if !cardPlan.empty}
+              <span class="pc-used">{t("land.planUsed", { used: cardPlan.usedU, u: cardPlan.rackU, n: cardPlan.estRacks })}</span>
+            {/if}
+          </div>
+
+          <div class="pc-sec">
+            <span class="pc-label">{t("land.planCats")}</span>
+            <div class="pc-chips">
+              {#each cardPlan.categories as c (c.id)}
+                <span class="pc-chip" class:ai={c.source === "ai"} class:always={c.always}>
+                  {labelOf(c)}{#if c.qty != null} · {c.qty}{/if}
+                  {#if c.source === "ai"}<em>AI</em>{/if}
+                  <button type="button" onclick={() => (overrides = removeCategory(overrides, c.id))} aria-label={t("land.planRemove", { name: labelOf(c) })}>✕</button>
+                </span>
+              {/each}
+            </div>
+          </div>
+
+          {#if cardPlan.empty}
+            <p class="pc-empty pc-sec">{t("land.planEmpty")}</p>
+          {:else}
+            <div class="pc-sec">
+              <span class="pc-label">{t("land.planDevices")}</span>
+              <ul class="pc-devices">
+                {#each cardRows as r (r.id)}
+                  <li class:off={r.qty === 0}>
+                    <span class="pc-dev">{r.nama} <small>{r.unitHeight}U</small></span>
+                    <div class="stepper">
+                      <button type="button" disabled={r.qty <= 0} onclick={() => (overrides = adjustQty(overrides, cardPlan, r.id, -1))} aria-label="{t('land.planLess')} {r.nama}">−</button>
+                      <b>{r.qty}</b>
+                      <button type="button" disabled={r.qty >= 10} onclick={() => (overrides = adjustQty(overrides, cardPlan, r.id, 1))} aria-label="{t('land.planMore')} {r.nama}">+</button>
+                    </div>
+                  </li>
+                {/each}
+              </ul>
+            </div>
+
+            {#if cardPlan.endDevices.length || cardPlan.vlans.length}
+              <div class="pc-sec pc-two">
+                {#if cardPlan.endDevices.length}
+                  <div>
+                    <span class="pc-label">{t("land.planEnds")}</span>
+                    <p>{cardPlan.endDevices.map((e) => `${e.count}× ${endLabel(e.type)}${e.vlan ? ` (${e.vlan})` : ""}`).join(", ")}</p>
+                  </div>
+                {/if}
+                {#if cardPlan.vlans.length}
+                  <div>
+                    <span class="pc-label">{t("land.planVlans")}</span>
+                    <p>{cardPlan.vlans.map((v) => `${v.vid} ${v.nama}`).join(" · ")}</p>
+                  </div>
+                {/if}
+              </div>
+            {/if}
+
+            {#each cardPlan.warnings as w}<p class="pc-warn pc-sec" role="status">{w}</p>{/each}
+          {/if}
+
+          <div class="pc-actions pc-sec">
+            <button type="button" class="btn btn-primary" disabled={cardPlan.empty} onclick={buildRack}>{t("land.planBuild")}</button>
+            <button type="button" class="btn btn-ghost" onclick={editText}>{t("land.planEdit")}</button>
+          </div>
+        </section>
+      {/if}
+
       <div class="chips reveal">
         {#each chips as c, i}
           {#if i > 0}<span class="sep" aria-hidden="true">·</span>{/if}
@@ -1191,6 +1312,45 @@
   .send:hover:not(:disabled) { transform: translateY(-2px); }
   .send:disabled { opacity: 0.35; cursor: not-allowed; }
   .err { margin: 10px 0 0; color: var(--bad); font-size: 13px; font-weight: 600; }
+
+  /* Kartu ringkasan rencana rak */
+  .plan-card {
+    margin-top: 18px; text-align: left; display: flex; flex-direction: column; gap: 14px;
+    padding: 20px 22px; border-radius: 22px; border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--panel) 94%, transparent); backdrop-filter: blur(8px);
+    box-shadow: 0 24px 60px -36px color-mix(in srgb, var(--text) 45%, transparent);
+  }
+  .pc-head { display: flex; justify-content: space-between; gap: 14px; align-items: flex-start; }
+  .pc-head h3 { margin: 0 0 4px; font-size: 18px; }
+  .pc-head p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .pc-src { flex: none; font-family: var(--mono); font-size: 10.5px; letter-spacing: 1px; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .pc-src.ai { border-color: var(--amber); color: var(--amber); }
+  .pc-label { display: block; margin-bottom: 8px; font-family: var(--mono); font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--faint); }
+  .pc-rack { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .pc-rack .pc-label { margin: 0; }
+  .pc-used { font-size: 12.5px; color: var(--muted); }
+  .stepper { display: inline-flex; align-items: center; gap: 6px; }
+  .stepper button { width: 28px; height: 28px; padding: 0; border-radius: 8px; display: grid; place-items: center; font-size: 15px; line-height: 1; }
+  .stepper b { min-width: 34px; text-align: center; font-size: 14px; }
+  .pc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pc-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 6px 5px 12px; border-radius: 999px; font-size: 12.5px; background: var(--panel-2); border: 1px solid var(--line-soft); }
+  .pc-chip.ai { border-color: color-mix(in srgb, var(--amber) 55%, var(--line)); }
+  .pc-chip.always { opacity: 0.8; }
+  .pc-chip em { font-style: normal; font-family: var(--mono); font-size: 9.5px; padding: 1px 5px; border-radius: 4px; background: var(--amber); color: var(--on-accent); }
+  .pc-chip button { width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 10px; cursor: pointer; }
+  .pc-chip button:hover { background: color-mix(in srgb, var(--bad) 15%, transparent); color: var(--bad); }
+  .pc-devices { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 6px 14px; }
+  .pc-devices li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--line-soft); }
+  .pc-devices li.off .pc-dev { opacity: 0.45; text-decoration: line-through; }
+  .pc-dev { font-size: 13.5px; }
+  .pc-dev small { font-family: var(--mono); font-size: 10.5px; color: var(--faint); margin-left: 4px; }
+  .pc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .pc-two p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text); }
+  .pc-warn { margin: 0; font-size: 12.5px; color: var(--warn); }
+  .pc-empty { margin: 0; font-size: 13px; color: var(--muted); }
+  .pc-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .pc-actions .btn-primary { padding: 12px 26px; border-radius: 999px; }
+  @media (max-width: 640px) { .pc-two { grid-template-columns: 1fr; } .plan-card { padding: 16px; } }
 
   .chips { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin: 22px 0 34px; }
   .chip { background: none; border: 0; padding: 4px 2px; font-size: 13px; color: var(--muted); cursor: pointer; }

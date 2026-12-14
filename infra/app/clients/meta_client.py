@@ -190,6 +190,68 @@ class MetaClient:
                     await asyncio.sleep(self.retry_delay * (2**attempt))
         raise MetaApiError(f"Muse gagal setelah {retries + 1} percobaan: {last}") from last
 
+    async def chat_json_text(
+        self,
+        *,
+        system: str,
+        user_text: str,
+        schema_name: str,
+        schema: dict,
+        model: str | None = None,
+        retries: int = 1,
+    ) -> dict:
+        """Seperti chat_json tetapi teks saja (tanpa gambar).
+
+        Provider yang menolak `json_schema` dicoba lagi tanpa response_format dengan instruksi "jawab JSON saja".
+        """
+        used_model = model or self.settings.identify_model
+        ckey = make_key(used_model, schema_name, json.dumps(schema, sort_keys=True), system, user_text)
+        cached = self.cache.get("muse", ckey)
+        if isinstance(cached, dict):
+            self.stats["cached"] += 1
+            return cached
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": user_text}]
+        plain = [
+            {
+                "role": "system",
+                "content": f"{system}\n\nJawab HANYA dengan satu objek JSON sesuai skema ini, tanpa teks lain:\n"
+                + json.dumps(schema, ensure_ascii=False),
+            },
+            {"role": "user", "content": user_text},
+        ]
+        last: Exception | None = None
+        structured = True
+        for attempt in range(retries + 2):
+            try:
+                async with self._sem:
+                    self.stats["muse"] += 1
+                    if structured:
+                        resp = await self.client.chat.completions.create(
+                            model=used_model,
+                            messages=messages,
+                            response_format={
+                                "type": "json_schema",
+                                "json_schema": {"name": schema_name, "schema": schema},
+                            },
+                        )
+                    else:
+                        resp = await self.client.chat.completions.create(model=used_model, messages=plain)
+                content = resp.choices[0].message.content or ""
+                start, end = content.find("{"), content.rfind("}")
+                data = json.loads(content[start : end + 1] if start >= 0 and end > start else content)
+                if not isinstance(data, dict):
+                    raise ValueError("respons JSON bukan objek")
+                self.cache.set("muse", ckey, data)
+                return data
+            except Exception as e:
+                last = e
+                if structured:
+                    structured = False  # coba sekali lagi tanpa json_schema
+                    continue
+                if attempt < retries + 1:
+                    await asyncio.sleep(self.retry_delay * (2**attempt))
+        raise MetaApiError(f"Model gagal mengembalikan JSON: {last}") from last
+
     async def chat_text(
         self,
         *,
